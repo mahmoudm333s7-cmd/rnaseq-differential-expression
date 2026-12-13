@@ -67,8 +67,18 @@ def volcano_plot(results, path, padj_cutoff=0.05, lfc_cutoff=1.0, labels=10, tit
     axes.set_xlabel("log2 fold change (treated / untreated)")
     axes.set_ylabel("-log10 adjusted p-value")
     axes.set_title(title or f"Volcano plot, {len(plot_data)} genes tested")
-    axes.legend(loc="upper left", fontsize=8, frameon=False)
-    figure.tight_layout()
+    # the legend sits under everything, so it cannot cover a gene label or the axis title
+    handles, labels = axes.get_legend_handles_labels()
+    figure.legend(
+        handles,
+        labels,
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.0),
+        ncol=3,
+        fontsize=8,
+        frameon=False,
+    )
+    figure.tight_layout(rect=(0, 0.06, 1, 1))
     figure.savefig(path, dpi=150)
     plt.close(figure)
     return path
