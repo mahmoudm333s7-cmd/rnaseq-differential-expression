@@ -147,3 +147,15 @@ independent filtering beyond the count filter, no shrinkage of fold changes for
 plotting, and no experimental validation of the gene list. For real work use
 DESeq2, edgeR or limma-voom with a design that matches your experiment, and
 confirm your hits at the bench.
+
+
+## Pathway-enrichment handoff
+
+The CLI also writes four files alongside the standard results and report:
+
+- *_pathway_results.tsv: canonical gene-level result fields plus explicit organism, genome assembly and ID namespace metadata.
+- *_gsea_ranked.tsv: tested genes with a finite signed Wald statistic, ready for preranked GSEA.
+- *_ora_background.txt: genes with a non-missing test p-value (the tested universe).
+- *_ora_significant.txt: genes passing the configured adjusted-p-value and absolute log2-fold-change cut-offs.
+
+Set --organism, --genome-assembly and --id-type to the actual experiment metadata before sharing the files. These values default to unspecified; they are never inferred from file names. For ORA, the background is the tested-gene universe, not the whole genome.
