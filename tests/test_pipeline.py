@@ -66,8 +66,8 @@ def test_cli_writes_all_three_outputs(tmp_path, capsys):
     significant = Path(prefix + "_ora_significant.txt")
     assert handoff.exists() and ranked.exists()
     assert background.exists() and significant.exists()
-    assert "gene_id" in handoff.read_text().splitlines()[0]
-    assert "stat" in ranked.read_text().splitlines()[0]
+    assert "gene_id" in handoff.read_text().splitlines()[0].split("\\t")
+    assert "stat" in ranked.read_text().splitlines()[0].split("\\t")
     assert len(background.read_text().splitlines()) > len(significant.read_text().splitlines())
     report = Path(prefix + "_report.md").read_text()
     assert "pasilla knockdown" in report
