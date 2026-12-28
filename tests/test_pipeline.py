@@ -68,7 +68,10 @@ def test_cli_writes_all_three_outputs(tmp_path, capsys):
     assert background.exists() and significant.exists()
     assert "gene_id" in handoff.read_text().splitlines()[0].split("\t")
     assert "stat" in ranked.read_text().splitlines()[0].split("\t")
-    assert len(background.read_text().splitlines()) > len(significant.read_text().splitlines())
+    background_ids = set(background.read_text().splitlines())
+    significant_ids = set(significant.read_text().splitlines())
+    assert background_ids
+    assert significant_ids <= background_ids
     report = Path(prefix + "_report.md").read_text()
     assert "pasilla knockdown" in report
     assert "Caveat" in report
