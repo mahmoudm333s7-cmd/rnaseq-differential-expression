@@ -1,13 +1,31 @@
 """Loading the count matrix and the sample sheet, and trimming low counts."""
 
+import numpy as np
 import pandas as pd
 
 
 def load_counts(path):
-    """Read a gene x sample count table (first column = gene id)."""
+    """Read a gene x sample table of raw, non-negative integer read counts."""
     counts = pd.read_csv(path, sep="\t", index_col=0)
     counts.index.name = "gene_id"
-    return counts.astype(int)
+    try:
+        counts = counts.apply(pd.to_numeric, errors="raise")
+    except (TypeError, ValueError) as error:
+        raise ValueError(
+            "count matrix must contain numeric raw integer counts; do not use TPM/FPKM"
+        ) from error
+
+    values = counts.to_numpy(dtype=float)
+    if not np.isfinite(values).all():
+        raise ValueError("count matrix contains missing or non-finite values")
+    if (values < 0).any():
+        raise ValueError("raw counts cannot be negative")
+    if not np.equal(values, np.floor(values)).all():
+        raise ValueError(
+            "count matrix contains non-integer values; DESeq2 requires raw integer counts, "
+            "not TPM/FPKM or other normalized expression values"
+        )
+    return counts.astype("int64")
 
 
 def load_samples(path):
@@ -20,19 +38,30 @@ def load_samples(path):
 
 
 def match_samples(counts, samples):
-    """Line the sample sheet up with the count columns.
+    """Match sample-sheet libraries to count columns, preferring exact IDs.
 
-    The sample sheet names libraries (treated1fb) and the count table names
-    columns (treated1), so the match is made on the shared prefix.
+    Prefix matching remains available for legacy library names such as
+    treated1fb -> treated1, but ambiguous prefix matches are rejected.
     """
     mapping = {}
     for library in samples["file"]:
+        if library in counts.columns:
+            mapping[library] = library
+            continue
+
         candidates = [
-            column for column in counts.columns if column.startswith(library) or library.startswith(column)
+            column for column in counts.columns
+            if column.startswith(library) or library.startswith(column)
         ]
         if not candidates:
             raise ValueError(f"no count column matches the sample sheet entry {library!r}")
-        mapping[library] = max(candidates, key=len)
+        if len(candidates) > 1:
+            raise ValueError(
+                f"sample sheet entry {library!r} ambiguously matches count columns: "
+                f"{', '.join(map(str, candidates))}; use exact sample IDs"
+            )
+        mapping[library] = candidates[0]
+
     if len(set(mapping.values())) != len(mapping):
         raise ValueError("two samples map to the same count column")
     return mapping

@@ -71,3 +71,38 @@ def test_describe_counts_samples_and_conditions(counts, samples):
     assert info["genes"] == 14599
     assert info["samples"] == 7
     assert info["conditions"] == {"untreated": 4, "treated": 3}
+
+
+
+def test_load_counts_rejects_fractional_normalized_values(tmp_path):
+    path = tmp_path / "normalized.tsv"
+    path.write_text("gene_id\tS1\tS2\ng1\t12.7\t0.4\n")
+    with pytest.raises(ValueError, match="raw integer counts"):
+        load_counts(str(path))
+
+
+def test_load_counts_rejects_negative_counts(tmp_path):
+    path = tmp_path / "negative.tsv"
+    path.write_text("gene_id\tS1\tS2\ng1\t12\t-1\n")
+    with pytest.raises(ValueError, match="cannot be negative"):
+        load_counts(str(path))
+
+
+def test_load_counts_rejects_non_numeric_values(tmp_path):
+    path = tmp_path / "text.tsv"
+    path.write_text("gene_id\tS1\tS2\ng1\tTPM\t2\n")
+    with pytest.raises(ValueError, match="numeric raw integer counts"):
+        load_counts(str(path))
+
+
+def test_exact_sample_match_wins_over_prefix_collisions():
+    counts = pd.DataFrame({"S1": [10], "S10": [20], "S11": [30]})
+    samples = pd.DataFrame({"file": ["S1", "S11"], "condition": ["A", "B"]})
+    assert match_samples(counts, samples) == {"S1": "S1", "S11": "S11"}
+
+
+def test_ambiguous_prefix_sample_match_is_rejected():
+    counts = pd.DataFrame({"S10": [10], "S11": [20]})
+    samples = pd.DataFrame({"file": ["S1"], "condition": ["A"]})
+    with pytest.raises(ValueError, match="ambiguously matches"):
+        match_samples(counts, samples)

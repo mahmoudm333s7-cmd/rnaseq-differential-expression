@@ -33,6 +33,9 @@ def build_parser():
     parser.add_argument("--top", type=int, default=20, help="how many genes the report lists")
     parser.add_argument("--gene-names", help="optional two column file: gene id, readable name")
     parser.add_argument("--dataset", default="RNA-seq experiment", help="name used in the report title")
+    parser.add_argument("--organism", default="unspecified", help="scientific organism name for downstream enrichment")
+    parser.add_argument("--genome-assembly", default="unspecified", help="genome assembly/version used for quantification")
+    parser.add_argument("--id-type", default="unspecified", help="gene identifier namespace, e.g. Ensembl or Entrez")
     parser.add_argument("--out-prefix", default="out/de", help="prefix for the output files")
     return parser
 
@@ -45,6 +48,38 @@ def read_name_map(path):
             if len(parts) >= 2:
                 names[parts[0].strip()] = parts[1].strip()
     return names
+
+
+
+def write_pathway_handoff(results, prefix, organism, genome_assembly, id_type):
+    """Write canonical DE results plus ORA and preranked-GSEA input files."""
+    tested = results.loc[results["pvalue"].notna()].copy()
+    if "gene_id" in tested.columns:
+        export = tested.copy()
+        tested = tested.set_index("gene_id", drop=False)
+    else:
+        tested.index.name = "gene_id"
+        export = tested.reset_index()
+    if "name" in export.columns:
+        export = export.rename(columns={"name": "gene_symbol"})
+    elif "gene_symbol" not in export.columns:
+        export["gene_symbol"] = ""
+    export["organism"] = organism
+    export["genome_assembly"] = genome_assembly
+    export["id_type"] = id_type
+    columns = ["gene_id", "gene_symbol", "baseMean", "log2FoldChange", "stat", "pvalue", "padj",
+               "organism", "genome_assembly", "id_type"]
+    export[[column for column in columns if column in export.columns]].to_csv(
+        prefix + "_pathway_results.tsv", sep="\t", index=False
+    )
+    export.loc[export["stat"].notna(), ["gene_id", "stat"]].to_csv(
+        prefix + "_gsea_ranked.tsv", sep="\t", index=False
+    )
+    with open(prefix + "_ora_background.txt", "w", encoding="utf-8") as handle:
+        handle.write("\n".join(map(str, tested.index)) + "\n")
+    significant = tested.loc[tested["significant"].fillna(False)].index
+    with open(prefix + "_ora_significant.txt", "w", encoding="utf-8") as handle:
+        handle.write("\n".join(map(str, significant)) + ("\n" if len(significant) else ""))
 
 
 def main(argv=None):
@@ -100,6 +135,7 @@ def main(argv=None):
 
     results_path = args.out_prefix + "_results.tsv"
     results.to_csv(results_path, sep="\t")
+    write_pathway_handoff(results, args.out_prefix, args.organism, args.genome_assembly, args.id_type)
     plot_path = volcano_plot(
         results,
         args.out_prefix + "_volcano.png",
@@ -124,6 +160,7 @@ def main(argv=None):
 
     print(f"wrote {results_path}")
     print(f"wrote {plot_path}")
+    print(f"wrote {args.out_prefix}_pathway_results.tsv, _gsea_ranked.tsv, _ora_background.txt, _ora_significant.txt")
     print(f"wrote {report_path}")
     return 0
 
