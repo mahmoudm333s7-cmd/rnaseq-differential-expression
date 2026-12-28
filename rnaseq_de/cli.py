@@ -66,16 +66,16 @@ def write_pathway_handoff(results, prefix, organism, genome_assembly, id_type):
     columns = ["gene_id", "gene_symbol", "baseMean", "log2FoldChange", "stat", "pvalue", "padj",
                "organism", "genome_assembly", "id_type"]
     export[[column for column in columns if column in export.columns]].to_csv(
-        prefix + "_pathway_results.tsv", sep="\\t", index=False
+        prefix + "_pathway_results.tsv", sep="\t", index=False
     )
     export.loc[export["stat"].notna(), ["gene_id", "stat"]].to_csv(
-        prefix + "_gsea_ranked.tsv", sep="\\t", index=False
+        prefix + "_gsea_ranked.tsv", sep="\t", index=False
     )
     with open(prefix + "_ora_background.txt", "w", encoding="utf-8") as handle:
-        handle.write("\\n".join(map(str, tested.index)) + "\\n")
+        handle.write("\n".join(map(str, tested.index)) + "\n")
     significant = tested.loc[tested["significant"].fillna(False)].index
     with open(prefix + "_ora_significant.txt", "w", encoding="utf-8") as handle:
-        handle.write("\\n".join(map(str, significant)) + ("\\n" if len(significant) else ""))
+        handle.write("\n".join(map(str, significant)) + ("\n" if len(significant) else ""))
 
 
 def main(argv=None):
