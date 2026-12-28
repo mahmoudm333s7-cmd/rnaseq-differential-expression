@@ -1,6 +1,6 @@
 """Loading the count matrix and the sample sheet, and trimming low counts."""
 
-import pandas as pd
+import numpy as np\nimport pandas as pd
 
 
 def load_counts(path):
@@ -27,12 +27,22 @@ def match_samples(counts, samples):
     """
     mapping = {}
     for library in samples["file"]:
+        if library in counts.columns:
+            mapping[library] = library
+            continue
+
         candidates = [
-            column for column in counts.columns if column.startswith(library) or library.startswith(column)
+            column for column in counts.columns
+            if column.startswith(library) or library.startswith(column)
         ]
         if not candidates:
             raise ValueError(f"no count column matches the sample sheet entry {library!r}")
-        mapping[library] = max(candidates, key=len)
+        if len(candidates) > 1:
+            raise ValueError(
+                f"sample sheet entry {library!r} ambiguously matches count columns: "
+                f"{', '.join(map(str, candidates))}; use exact sample IDs"
+            )
+        mapping[library] = candidates[0]
     if len(set(mapping.values())) != len(mapping):
         raise ValueError("two samples map to the same count column")
     return mapping
