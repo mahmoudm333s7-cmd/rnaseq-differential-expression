@@ -54,8 +54,12 @@ def read_name_map(path):
 def write_pathway_handoff(results, prefix, organism, genome_assembly, id_type):
     """Write canonical DE results plus ORA and preranked-GSEA input files."""
     tested = results.loc[results["pvalue"].notna()].copy()
-    tested.index.name = "gene_id"
-    export = tested.reset_index()
+    if "gene_id" in tested.columns:
+        export = tested.copy()
+        tested = tested.set_index("gene_id", drop=False)
+    else:
+        tested.index.name = "gene_id"
+        export = tested.reset_index()
     if "name" in export.columns:
         export = export.rename(columns={"name": "gene_symbol"})
     elif "gene_symbol" not in export.columns:
