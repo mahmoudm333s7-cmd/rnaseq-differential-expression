@@ -76,21 +76,21 @@ def test_describe_counts_samples_and_conditions(counts, samples):
 
 def test_load_counts_rejects_fractional_normalized_values(tmp_path):
     path = tmp_path / "normalized.tsv"
-    path.write_text("gene_id\\tS1\\tS2\\ng1\\t12.7\\t0.4\\n")
+    path.write_text("gene_id\tS1\tS2\ng1\t12.7\t0.4\n")
     with pytest.raises(ValueError, match="raw integer counts"):
         load_counts(str(path))
 
 
 def test_load_counts_rejects_negative_counts(tmp_path):
     path = tmp_path / "negative.tsv"
-    path.write_text("gene_id\\tS1\\tS2\\ng1\\t12\\t-1\\n")
+    path.write_text("gene_id\tS1\tS2\ng1\t12\t-1\n")
     with pytest.raises(ValueError, match="cannot be negative"):
         load_counts(str(path))
 
 
 def test_load_counts_rejects_non_numeric_values(tmp_path):
     path = tmp_path / "text.tsv"
-    path.write_text("gene_id\\tS1\\tS2\\ng1\\tTPM\\t2\\n")
+    path.write_text("gene_id\tS1\tS2\ng1\tTPM\t2\n")
     with pytest.raises(ValueError, match="numeric raw integer counts"):
         load_counts(str(path))
 
