@@ -106,3 +106,26 @@ def test_ambiguous_prefix_sample_match_is_rejected():
     samples = pd.DataFrame({"file": ["S1"], "condition": ["A"]})
     with pytest.raises(ValueError, match="ambiguously matches"):
         match_samples(counts, samples)
+
+
+def test_build_metadata_includes_optional_covariate(counts, samples):
+    metadata = build_metadata(counts, samples, covariate="type")
+    assert list(metadata.columns) == ["condition", "type"]
+    assert metadata.loc["treated1", "type"] == "single-read"
+    assert metadata.loc["treated2", "type"] == "paired-end"
+
+
+def test_build_metadata_rejects_missing_or_invalid_covariate(counts, samples):
+    with pytest.raises(ValueError, match="not found"):
+        build_metadata(counts, samples, covariate="missing_batch")
+    with pytest.raises(ValueError, match="must differ"):
+        build_metadata(counts, samples, covariate="condition")
+    with pytest.raises(ValueError, match="must differ"):
+        build_metadata(counts, samples, covariate="file")
+
+
+def test_build_metadata_rejects_missing_covariate_value(counts, samples):
+    broken = samples.copy()
+    broken.loc[0, "type"] = ""
+    with pytest.raises(ValueError, match="missing or empty"):
+        build_metadata(counts, broken, covariate="type")

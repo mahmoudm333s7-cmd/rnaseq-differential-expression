@@ -46,6 +46,25 @@ python -m rnaseq_de \
     --out-prefix out/pasilla
 ```
 
+To adjust for a covariate (for example sequencing library `type`, which mixes
+`single-read` and `paired-end` libraries in the bundled pasilla dataset), add
+`--covariate type` to fit `~ type + condition` while still testing
+`treated vs untreated`:
+
+```bash
+python -m rnaseq_de \
+    --counts data/pasilla_gene_counts.tsv \
+    --samples data/pasilla_sample_annotation.csv \
+    --test treated --reference untreated \
+    --covariate type \
+    --dataset "pasilla knockdown (adjusted for library type)" \
+    --out-prefix out/pasilla_type
+```
+
+Confounded or rank-deficient designs (for example, a batch column that maps
+one-to-one onto `condition`) and designs with zero residual degrees of freedom
+are rejected with a clear error message before fitting.
+
 Example output, exactly as printed for the bundled dataset:
 
 ```
@@ -111,6 +130,7 @@ suite (`tests/test_pipeline.py::test_the_knocked_down_gene_comes_out_down`).
 | `--samples FILE` | sample sheet with `file` and `condition` columns |
 | `--test NAME` | condition compared against the reference (default: second level) |
 | `--reference NAME` | baseline condition (default: first level) |
+| `--covariate COL` | optional sample-sheet column to adjust for (`~ covariate + condition`) |
 | `--min-count N` | minimum count to keep a gene (default 10) |
 | `--min-samples N` | in how many samples that count is needed (default 3) |
 | `--padj X` | adjusted p cutoff (default 0.05) |
@@ -125,11 +145,13 @@ suite (`tests/test_pipeline.py::test_the_knocked_down_gene_comes_out_down`).
 python -m pytest -q
 ```
 
-18 tests, all on the bundled data, no network needed: count loading, the
-sample-sheet matching (treated1fb -> treated1), the filter counts, the fitted
-model's columns and p-value ranges, the significance flag, the summary adding
-up, the report text, a 400-gene quick fit, a full command line run, and the
-pasilla-knockdown sanity check.
+The test suite runs on the bundled data with no network needed: count loading,
+sample-sheet matching (`treated1fb -> treated1`), filter counts, optional
+covariate metadata validation, confounded and rank-deficient design rejection,
+the fitted model's columns and p-value ranges, significance flags, summary
+totals, report text (including the design formula), a 400-gene quick fit, full
+CLI runs (with and without `--covariate type`), and the pasilla-knockdown
+sanity check.
 
 ## Data provenance
 
@@ -141,12 +163,12 @@ Drosophila S2 cells. Details and the download URL are in `data/SOURCE.md`.
 
 ## Caveat
 
-This is a learning tool, not a validated analysis pipeline. It does a two-group
-comparison on one small dataset: no batch correction, no covariates, no
-independent filtering beyond the count filter, no shrinkage of fold changes for
-plotting, and no experimental validation of the gene list. For real work use
-DESeq2, edgeR or limma-voom with a design that matches your experiment, and
-confirm your hits at the bench.
+This is a learning tool, not a validated analysis pipeline. It runs a two-group
+comparison with at most one optional covariate (`~ covariate + condition`), no
+general batch-effect modeling, no independent filtering beyond the count filter,
+no shrinkage of fold changes for plotting, and no experimental validation of the
+gene list. For real work use DESeq2, edgeR or limma-voom with a design that
+matches your experiment, and confirm your hits at the bench.
 
 
 ## Pathway-enrichment handoff
