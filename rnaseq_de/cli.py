@@ -12,7 +12,7 @@ import os
 import sys
 
 from .counts import build_metadata, describe, filter_counts, load_counts, load_samples
-from .de import add_significance, annotate_names, run_deseq, summarise
+from .de import add_significance, annotate_names, design_formula, run_deseq, summarise
 from .plots import volcano_plot
 from .report import build_report
 
@@ -26,6 +26,10 @@ def build_parser():
     parser.add_argument("--samples", required=True, help="sample sheet with 'file' and 'condition' columns")
     parser.add_argument("--test", help="condition compared against the reference (default: the second level)")
     parser.add_argument("--reference", help="baseline condition (default: the first level)")
+    parser.add_argument(
+        "--covariate",
+        help="optional sample-sheet column to adjust for (design becomes '~ covariate + condition')",
+    )
     parser.add_argument("--min-count", type=int, default=10, help="minimum count for a gene to be kept")
     parser.add_argument("--min-samples", type=int, default=3, help="in how many samples that count is needed")
     parser.add_argument("--padj", type=float, default=0.05, help="adjusted p-value cutoff")
@@ -85,14 +89,21 @@ def write_pathway_handoff(results, prefix, organism, genome_assembly, id_type):
 def main(argv=None):
     args = build_parser().parse_args(argv)
 
-    counts = load_counts(args.counts)
-    samples = load_samples(args.samples)
-    metadata = build_metadata(counts, samples)
+    cov_col = args.covariate.strip().lower().replace(" ", "_") if args.covariate else None
+    try:
+        counts = load_counts(args.counts)
+        samples = load_samples(args.samples)
+        metadata = build_metadata(counts, samples, covariate=cov_col)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     before = int(counts.shape[0])
+    formula = design_formula("condition", cov_col)
 
     print(f"counts: {counts.shape[0]} genes x {counts.shape[1]} samples from {os.path.basename(args.counts)}")
     info = describe(counts, metadata)
     print("conditions: " + ", ".join(f"{name} ({count})" for name, count in info["conditions"].items()))
+    print(f"design: {formula}")
     for column, size in info["library_sizes"].items():
         print(f"  {column}: {size} reads in the filtered matrix")
 
@@ -102,13 +113,18 @@ def main(argv=None):
 
     reference = args.reference
     test = args.test
-    results = run_deseq(
-        counts,
-        metadata,
-        test_level=test,
-        reference_level=reference,
-        n_cpus=1,
-    )
+    try:
+        results = run_deseq(
+            counts,
+            metadata,
+            test_level=test,
+            reference_level=reference,
+            covariate=cov_col,
+            n_cpus=1,
+        )
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     results = add_significance(results, args.padj, args.lfc)
 
     if args.gene_names:
@@ -155,6 +171,7 @@ def main(argv=None):
                 padj_cutoff=args.padj,
                 lfc_cutoff=args.lfc,
                 top=args.top,
+                design=formula,
             )
         )
 

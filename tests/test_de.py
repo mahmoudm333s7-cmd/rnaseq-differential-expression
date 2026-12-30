@@ -81,3 +81,53 @@ def test_gene_names_are_attached_when_supplied(results):
     named = annotate_names(results, {results.index[0]: "some-name"})
     assert named.loc[results.index[0], "name"] == "some-name"
     assert named.loc[results.index[1], "name"] == ""
+
+
+def test_run_deseq_rejects_confounded_and_invalid_covariates():
+    counts = pd.DataFrame(
+        [[10, 12, 50, 48], [20, 22, 18, 19]],
+        index=["g1", "g2"],
+        columns=["s1", "s2", "s3", "s4"],
+    )
+    meta = pd.DataFrame(
+        {
+            "condition": ["ctrl", "ctrl", "trt", "trt"],
+            "batch": ["b1", "b1", "b2", "b2"],
+        },
+        index=counts.columns,
+    )
+    with pytest.raises(ValueError, match="confounded|not full rank"):
+        run_deseq(counts, meta, covariate="batch", test_level="trt", reference_level="ctrl")
+
+    with pytest.raises(ValueError, match="missing from metadata"):
+        run_deseq(counts, meta, covariate="absent", test_level="trt", reference_level="ctrl")
+
+    single = meta.copy()
+    single["batch"] = "only_one"
+    with pytest.raises(ValueError, match="at least two levels"):
+        run_deseq(counts, single, covariate="batch", test_level="trt", reference_level="ctrl")
+
+    block_counts = pd.DataFrame(
+        [[10] * 4, [20] * 4],
+        index=["g1", "g2"],
+        columns=["s1", "s2", "s3", "s4"],
+    )
+    block_meta = pd.DataFrame(
+        {
+            "condition": ["ctrl", "ctrl", "trt", "trt"],
+            "batch": ["b1", "b2", "b3", "b4"],
+        },
+        index=block_counts.columns,
+    )
+    with pytest.raises(ValueError, match="confounded|not full rank"):
+        run_deseq(block_counts, block_meta, covariate="batch", test_level="trt", reference_level="ctrl")
+
+    saturated = pd.DataFrame(
+        {
+            "condition": ["ctrl", "ctrl", "trt", "trt"],
+            "donor": ["d1", "d2", "d1", "d3"],
+        },
+        index=block_counts.columns,
+    )
+    with pytest.raises(ValueError, match="residual degrees of freedom"):
+        run_deseq(block_counts, saturated, covariate="donor", test_level="trt", reference_level="ctrl")

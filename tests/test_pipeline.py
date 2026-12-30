@@ -74,4 +74,74 @@ def test_cli_writes_all_three_outputs(tmp_path, capsys):
     assert significant_ids <= background_ids
     report = Path(prefix + "_report.md").read_text()
     assert "pasilla knockdown" in report
+    assert "Design formula: `~condition`" in report
     assert "Caveat" in report
+
+
+def test_covariate_type_improves_pasilla_sensitivity(full_results):
+    counts = filter_counts(load_counts(str(DATA / "pasilla_gene_counts.tsv")))
+    samples = load_samples(str(DATA / "pasilla_sample_annotation.csv"))
+    metadata = build_metadata(counts, samples, covariate="type")
+    cov_results = add_significance(
+        run_deseq(
+            counts,
+            metadata,
+            test_level="treated",
+            reference_level="untreated",
+            covariate="type",
+        )
+    )
+    assert PASILLA in cov_results.index
+    assert cov_results.loc[PASILLA, "log2FoldChange"] < 0
+    assert cov_results.loc[PASILLA, "padj"] < 0.05
+
+    sig_default = int((full_results["padj"] < 0.05).sum())
+    sig_cov = int((cov_results["padj"] < 0.05).sum())
+    assert 500 < sig_default < 1300
+    assert sig_cov > sig_default
+
+
+def test_cli_supports_covariate_and_reports_design(tmp_path, capsys):
+    prefix = str(tmp_path / "de_cov")
+    exit_code = main(
+        [
+            "--counts", str(DATA / "pasilla_gene_counts.tsv"),
+            "--samples", str(DATA / "pasilla_sample_annotation.csv"),
+            "--test", "treated",
+            "--reference", "untreated",
+            "--covariate", "type",
+            "--dataset", "pasilla knockdown with library type covariate",
+            "--out-prefix", prefix,
+        ]
+    )
+    assert exit_code == 0
+    printed = capsys.readouterr().out
+    assert "design: ~ type + condition" in printed
+    report = Path(prefix + "_report.md").read_text()
+    assert "Design formula: `~ type + condition`" in report
+
+
+def test_cli_fails_clearly_on_confounded_covariate(tmp_path, capsys):
+    counts_path = tmp_path / "counts.tsv"
+    samples_path = tmp_path / "samples.csv"
+    counts_path.write_text("gene_id\ts1\ts2\ts3\ts4\ng1\t10\t12\t50\t48\ng2\t20\t21\t19\t18\n")
+    samples_path.write_text(
+        "file,condition,batch\n"
+        "s1,untreated,b1\n"
+        "s2,untreated,b1\n"
+        "s3,treated,b2\n"
+        "s4,treated,b2\n"
+    )
+    exit_code = main(
+        [
+            "--counts", str(counts_path),
+            "--samples", str(samples_path),
+            "--covariate", "batch",
+            "--min-count", "1",
+            "--min-samples", "1",
+            "--out-prefix", str(tmp_path / "confounded"),
+        ]
+    )
+    assert exit_code == 2
+    stderr = capsys.readouterr().err
+    assert "confounded" in stderr.lower() or "not full rank" in stderr.lower()

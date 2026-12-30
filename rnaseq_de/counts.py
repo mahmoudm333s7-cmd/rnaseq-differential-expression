@@ -1,5 +1,7 @@
 """Loading the count matrix and the sample sheet, and trimming low counts."""
 
+import re
+
 import numpy as np
 import pandas as pd
 
@@ -67,11 +69,33 @@ def match_samples(counts, samples):
     return mapping
 
 
-def build_metadata(counts, samples):
-    """A sample x condition table indexed by count column name, for pydeseq2."""
+def build_metadata(counts, samples, covariate=None):
+    """A sample metadata table indexed by count column name, for pydeseq2."""
     mapping = match_samples(counts, samples)
     conditions = dict(zip(samples["file"], samples["condition"]))
     rows = {column: {"condition": conditions[library]} for library, column in mapping.items()}
+    if covariate is not None:
+        cov_col = covariate.strip().lower().replace(" ", "_")
+        if cov_col not in samples.columns:
+            available = ", ".join(c for c in samples.columns if c not in ("file", "condition"))
+            raise ValueError(
+                f"covariate column {covariate!r} not found in sample sheet; "
+                f"available columns: {available or 'none'}"
+            )
+        if cov_col in ("condition", "file"):
+            raise ValueError(f"covariate column must differ from {cov_col!r}")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", cov_col):
+            raise ValueError(
+                f"covariate column {cov_col!r} must use letters, numbers, and underscores only"
+            )
+        cov_values = dict(zip(samples["file"], samples[cov_col]))
+        for library, column in mapping.items():
+            value = cov_values[library]
+            if pd.isna(value) or not str(value).strip():
+                raise ValueError(
+                    f"covariate column {cov_col!r} has a missing or empty value for sample {library!r}"
+                )
+            rows[column][cov_col] = str(value).strip()
     metadata = pd.DataFrame.from_dict(rows, orient="index")
     return metadata.loc[list(counts.columns)]
 

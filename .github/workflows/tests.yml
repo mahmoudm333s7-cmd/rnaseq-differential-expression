@@ -22,3 +22,20 @@ jobs:
           python -m pip install pytest
       - name: Run test suite
         run: python -m pytest -q
+      - name: Print pasilla design comparison
+        run: |
+          python - <<'PY'
+          import pydeseq2
+          from rnaseq_de.counts import build_metadata, filter_counts, load_counts, load_samples
+          from rnaseq_de.de import run_deseq
+
+          counts = filter_counts(load_counts("data/pasilla_gene_counts.tsv"))
+          samples = load_samples("data/pasilla_sample_annotation.csv")
+          meta_default = build_metadata(counts, samples)
+          meta_type = build_metadata(counts, samples, covariate="type")
+          res_default = run_deseq(counts, meta_default, test_level="treated", reference_level="untreated")
+          res_type = run_deseq(counts, meta_type, test_level="treated", reference_level="untreated", covariate="type")
+          print(f"pydeseq2={getattr(pydeseq2, '__version__', 'unknown')}")
+          print(f"pasilla padj<0.05 ~condition: {int((res_default['padj'] < 0.05).sum())} (tested {int(res_default['padj'].notna().sum())})")
+          print(f"pasilla padj<0.05 ~ type + condition: {int((res_type['padj'] < 0.05).sum())} (tested {int(res_type['padj'].notna().sum())})")
+          PY

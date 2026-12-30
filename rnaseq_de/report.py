@@ -3,7 +3,17 @@
 from .de import summarise, top_genes
 
 
-def build_report(results, dataset, contrast, counts_before, counts_after, padj_cutoff=0.05, lfc_cutoff=1.0, top=20):
+def build_report(
+    results,
+    dataset,
+    contrast,
+    counts_before,
+    counts_after,
+    padj_cutoff=0.05,
+    lfc_cutoff=1.0,
+    top=20,
+    design="~condition",
+):
     """Markdown text: what was run, what came out, and the top genes."""
     summary = summarise(results, padj_cutoff, lfc_cutoff)
     lines = []
@@ -15,6 +25,7 @@ def build_report(results, dataset, contrast, counts_before, counts_after, padj_c
     lines.append("")
     lines.append("- Method: pydeseq2 (Python port of DESeq2): negative binomial GLM per gene,")
     lines.append("  shrunken dispersion estimates, Wald test, Benjamini-Hochberg correction.")
+    lines.append(f"- Design formula: `{design}`")
     lines.append(f"- Genes in the count table: {counts_before}")
     lines.append(f"- Genes tested after filtering low counts: {counts_after}")
     lines.append(f"- Cutoffs: adjusted p < {padj_cutoff} and |log2 fold change| >= {lfc_cutoff}")
@@ -47,8 +58,8 @@ def build_report(results, dataset, contrast, counts_before, counts_after, padj_c
     lines.append("## Caveat")
     lines.append("")
     lines.append("This is a learning tool, not a validated pipeline. It runs a two-group")
-    lines.append("comparison on one small public dataset with no batch correction, no")
-    lines.append("independent filtering beyond the count filter, and no validation of the")
-    lines.append("top genes at the bench. Treat the gene list as a starting point, not a")
-    lines.append("biological conclusion.")
+    lines.append("comparison with at most one optional covariate, no general batch-effect")
+    lines.append("modeling, no independent filtering beyond the count filter, and no")
+    lines.append("validation of the top genes at the bench. Treat the gene list as a starting")
+    lines.append("point, not a biological conclusion.")
     return "\n".join(lines) + "\n"
